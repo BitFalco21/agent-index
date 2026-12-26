@@ -3,7 +3,8 @@
   <h1>Agent Index</h1>
   <p><strong>Find the right open-source tool for your AI agent.</strong></p>
   <p>
-    <a href="#what-you-get">What you get</a> ·
+    <a href="https://agent-index.open-tools.workers.dev"><strong>Open the site</strong></a> ·
+    <a href="#connect-your-agent">Connect your agent</a> ·
     <a href="#run-it">Run it</a> ·
     <a href="#deploy-for-free">Deploy</a> ·
     <a href="#how-it-works">How it works</a> ·
@@ -11,7 +12,7 @@
   </p>
 </div>
 
-![The Agent Index homepage, with a search box and a disc where each dot is a tool](.github/homepage.png)
+[![The Agent Index homepage, with a search box and a disc where each dot is a tool](.github/homepage.png)](https://agent-index.open-tools.workers.dev)
 
 Agent Index is a searchable directory of more than 7,000 open-source tools for AI agents. It covers MCP servers, agent frameworks, skills, browsers, sandboxes, memory and more.
 
@@ -25,6 +26,18 @@ Agent Index is a searchable directory of more than 7,000 open-source tools for A
 
 > [!WARNING]
 > Being listed doesn't mean a project is safe. Automatic checks remove known malware and suspicious projects, but some can slip through. Check a repository before you run it.
+
+## Connect your agent
+
+In Claude Code:
+
+```sh
+claude mcp add --transport http agent-index https://agent-index.open-tools.workers.dev/mcp
+```
+
+In any other MCP client, add `https://agent-index.open-tools.workers.dev/mcp` as a remote (HTTP) server. It's free, read-only and needs no key.
+
+Then ask for what you need, such as "find me a tool for long-term memory". You can also use the [JSON API](https://agent-index.open-tools.workers.dev/openapi.json) or [`llms.txt`](https://agent-index.open-tools.workers.dev/llms.txt).
 
 ## Run it
 
@@ -40,7 +53,7 @@ The API and MCP server run in a Cloudflare Worker. To run everything together, a
 ```sh
 npm run build
 npm run preview    # http://localhost:8787
-claude mcp add --transport http agent-index http://localhost:8787/mcp
+claude mcp add --transport http agent-index-local http://localhost:8787/mcp
 ```
 
 ## Deploy for free
