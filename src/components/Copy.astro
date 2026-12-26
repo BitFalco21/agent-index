@@ -1,0 +1,21 @@
+---
+/** A command or snippet with a copy button. `{origin}` becomes the address of the site being viewed. */
+interface Props {
+  code: string;
+  label: string;
+}
+const { code, label } = Astro.props;
+const text = code.replaceAll('{origin}', Astro.site?.origin ?? 'https://your-domain.example');
+---
+
+<div class="copy">
+  <pre tabindex="0" role="region" aria-label={label}><code data-template={code.includes('{origin}') ? code : undefined}>{text}</code></pre>
+  <button class="needs-js" type="button" data-copy aria-label={`Copy ${label}`}>Copy</button>
+</div>
+
+<style>
+  .copy { display: flex; align-items: center; border-radius: 1rem; background: var(--raised); color: var(--ink); }
+  pre { flex: 1; min-width: 0; overflow-x: auto; padding: 0.95rem 0 0.95rem 1.25rem; line-height: 1.6; }
+  button { align-self: start; min-width: 4.5rem; min-height: 2.25rem; margin: 0.5rem; border: 0; border-radius: 99px; background: var(--ink); color: var(--paper); font-size: 0.875rem; font-weight: 600; }
+  button:hover { background: color-mix(in oklab, var(--ink) 82%, var(--paper)); }
+</style>

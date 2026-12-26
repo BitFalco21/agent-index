@@ -1,0 +1,31 @@
+<dialog id="search" aria-label="Search the index">
+  <form action="/tools" method="get" role="search">
+    <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="7" cy="7" r="4.6" /><path d="m10.6 10.6 3.6 3.6" /></svg>
+    <input
+      name="q" type="search" autocomplete="off" spellcheck="false" maxlength="200" placeholder="What should your agent do?"
+      role="combobox" aria-label="Search tools" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list"
+    />
+    <button type="button" data-close-search>Close</button>
+  </form>
+  <ul id="search-results" role="listbox" aria-label="Tools"></ul>
+  <p class="status" role="status"></p>
+</dialog>
+
+<style>
+  dialog { width: min(42rem, calc(100vw - 1.5rem)); max-width: none; margin: min(12vh, 7rem) auto auto; padding: 0; border: 1px solid var(--rule); border-radius: 1.5rem; background: var(--paper); color: var(--ink); box-shadow: 0 1.5rem 4rem oklch(0% 0 0 / 0.35); }
+  dialog::backdrop { background: oklch(8% 0.01 300 / 0.6); }
+  form { display: flex; align-items: center; gap: 0.75rem; padding-inline: 1.35rem 0.75rem; border-bottom: 1px solid var(--rule); }
+  svg { color: var(--ink); }
+  input { flex: 1; min-width: 0; padding: 1.05rem 0; border: 0; outline: 0; background: none; font-size: 1.125rem; }
+  input::-webkit-search-cancel-button { display: none; }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  button { min-height: 2.5rem; padding: 0 0.7rem; border: 0; border-radius: 99px; background: none; color: var(--muted); font-size: 0.875rem; }
+  button:hover { background: var(--wash); color: var(--ink); }
+  ul { max-height: min(26rem, 55vh); overflow-y: auto; }
+  ul :global([role='option']) { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: 0.7rem 1.35rem; cursor: pointer; }
+  ul :global([aria-selected='true']) { background: var(--wash); }
+  ul :global(strong) { font-size: 1rem; font-weight: 600; }
+  ul :global(small) { grid-column: 1 / -1; overflow: hidden; color: var(--muted); font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }
+  ul :global(span) { color: var(--muted); font-size: 0.875rem; }
+  .status { padding: 0.85rem 1.35rem; color: var(--muted); font-size: 0.875rem; }
+</style>

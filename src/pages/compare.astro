@@ -1,0 +1,34 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Compare" description="Compare open-source agent tools side by side." noindex>
+  <div class="wrap page">
+    <header class="page-head"><h1>Compare</h1></header>
+    <div data-compare-table role="region" aria-label="Comparison table" tabindex="0"></div>
+    <div class="empty" data-compare-empty>
+      <p data-compare-message>Pick two to four tools on the browse page, then choose Compare. The address of this page can be shared.</p>
+      <a class="button" href="/tools">Browse tools</a>
+    </div>
+  </div>
+  <script>
+    import '../scripts/compare.ts';
+  </script>
+</Base>
+
+<style>
+  /* Keeps the footer below the screen, so that it doesn't jump when the table arrives. */
+  .page { min-height: 100svh; }
+  .empty p { max-width: var(--measure); margin-bottom: 1.25rem; color: var(--muted); }
+  .empty { padding-bottom: 3rem; }
+  [data-compare-table] { overflow-x: auto; margin-bottom: 3rem; }
+  :global(.comparison .logo) { display: block; margin-bottom: 0.75rem; }
+  :global(.comparison) { width: 100%; min-width: 44rem; border-collapse: collapse; table-layout: fixed; }
+  :global(.comparison :is(th, td)) { padding: 0.8rem 1.25rem 0.8rem 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  :global(.comparison thead th) { font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; }
+  :global(.comparison thead small) { display: block; margin-top: 0.2rem; color: var(--muted); font: 400 0.875rem var(--sans); }
+  :global(.comparison tbody th) { width: 8.5rem; color: var(--muted); font-weight: 400; }
+  :global(.comparison th:first-child), :global(.comparison td:first-child) { width: 8.5rem; }
+  :global(.comparison .best) { font-weight: 650; color: var(--violet); }
+  :global(.comparison button) { border: 0; background: none; padding: 0.25rem 0; color: var(--ink); font: 600 0.875rem var(--sans); text-decoration: underline; text-underline-offset: 0.2em; }
+</style>

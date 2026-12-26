@@ -1,0 +1,39 @@
+---
+import { formatDate } from '../lib/format.ts';
+import { readMeta } from '../lib/read-catalog.ts';
+import { SITE } from '../site.ts';
+import GitHubMark from './GitHubMark.astro';
+import NewTab from './NewTab.astro';
+
+const { collectedAt } = readMeta();
+---
+
+<footer>
+  <div class="wrap inner">
+    <p>Data read from GitHub on <time datetime={collectedAt.slice(0, 10)}>{formatDate(collectedAt)}</time>. Automatic checks can miss malicious code, so <a href="/about#safety">check a project before you run it</a>.</p>
+    <ul>
+      <li><a href="/about">How listing works</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+      <li><a href="/openapi.json">API schema</a></li>
+      <li><a href="/catalog.json">Full catalog</a></li>
+      <li><a class="repo" href={SITE.repoUrl} target="_blank" rel="noopener"><GitHubMark size={14} /> Source code <NewTab /></a></li>
+      <li><a class="repo" href={`${SITE.repoUrl}/issues/new?template=tool.yml`} target="_blank" rel="noopener"><GitHubMark size={14} /> Submit a tool <NewTab /></a></li>
+    </ul>
+    <p class="maker">
+      Built by <a href={SITE.maker.url} target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="X"><path d="M18.2 2.3h3.4l-7.4 8.4 8.7 11.5h-6.8l-5.3-7-6.1 7H1.300l7.900-9L.9 2.300h7l4.800 6.300zm-1.200 17.900h1.900L6.900 4.200h-2z" /></svg> {SITE.maker.name} <NewTab /></a>
+    </p>
+  </div>
+</footer>
+
+<style>
+  footer { border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.875rem; }
+  .inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 3rem; padding-block: 2rem 3rem; }
+  p { max-width: 34rem; }
+  ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+  a { display: inline-block; padding-block: 0.25rem; }
+  .repo { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .maker { flex-basis: 100%; display: flex; align-items: center; gap: 0.35rem; max-width: none; padding-top: 1rem; border-top: 1px solid var(--rule); }
+  .maker a { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--ink); font-weight: 600; }
+  a:hover { color: var(--ink); }
+  @media (max-width: 46rem) { footer { padding-bottom: 4rem; } }
+</style>

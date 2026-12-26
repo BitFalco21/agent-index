@@ -1,0 +1,189 @@
+---
+import ToolRow from '../../components/ToolRow.astro';
+import Base from '../../layouts/Base.astro';
+import { formatNumber } from '../../lib/format.ts';
+import { readCatalog, readMeta } from '../../lib/read-catalog.ts';
+import { EMPTY_FILTERS, PAGE_SIZE, SearchIndex } from '../../lib/search.ts';
+import { ACTIVITIES, CATEGORIES, INTERFACES, LICENSE_KINDS, SORTS, WORKS_WITH } from '../../lib/taxonomy.ts';
+
+const tools = readCatalog();
+const index = new SearchIndex(tools, readMeta().collectedAt);
+const first = index.search(EMPTY_FILTERS, 0, PAGE_SIZE).items;
+const counts = index.facets(EMPTY_FILTERS);
+
+type Vocabulary = Record<string, { label: string; hint?: string }>;
+const byCount = (facet: keyof typeof counts, vocabulary: Vocabulary) =>
+  Object.keys(vocabulary)
+    .map((value) => ({ value, label: vocabulary[value]!.label, hint: vocabulary[value]!.hint, count: counts[facet][value] ?? 0 }))
+    .sort((a, b) => b.count - a.count);
+const languages = Object.entries(counts.language)
+  .sort(([, a], [, b]) => b - a)
+  .slice(0, 30)
+  .map(([value, count]) => ({ value, label: value, hint: undefined, count }));
+
+const groups = [
+  { name: 'interface', title: 'How agents use it', options: byCount('interface', INTERFACES), open: true },
+  { name: 'category', title: 'Category', options: byCount('category', CATEGORIES), open: true },
+  { name: 'works', title: 'Mentions', options: byCount('works', WORKS_WITH), open: false },
+  { name: 'language', title: 'Language', options: languages, open: false },
+  { name: 'activity', title: 'Activity', options: byCount('activity', ACTIVITIES), open: false },
+  { name: 'license', title: 'License', options: byCount('license', LICENSE_KINDS), open: false },
+];
+const SHORT = 8;
+const stars = [0, 500, 1000, 5000, 10_000];
+---
+
+<Base title="Browse" description={`Filter ${formatNumber(tools.length)} open-source tools for AI agents by purpose, interface, language, license and activity.`}>
+  <h1 class="visually-hidden">Browse all tools</h1>
+  <div class="top">
+    <div class="pill">
+      <form class="search" role="search" action="/tools" method="get" id="search-form">
+        <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6" /><path d="m10.6 10.6 3.6 3.6" /></svg>
+        <label class="visually-hidden" for="q">Search tools</label>
+        <input id="q" name="q" type="search" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Search tools" data-page-search />
+      </form>
+      <button class="button button-solid filters-open needs-js" type="button" data-open-filters aria-haspopup="dialog">Filters<span data-filter-count hidden></span></button>
+    </div>
+  </div>
+
+  <p class="notice without-js">This list shows the most starred tools. Searches and filters in the address need JavaScript. Without it, send the same address parameters to the JSON API at <a href="/api/v1/tools?q=postgres">/api/v1/tools</a>, or read every tool <a href="/#contents">by category</a>.</p>
+
+    <div class="columns">
+      <aside class="needs-js" aria-label="Filters" data-filter-home>
+        <form id="filters">
+          {groups.map(({ name, title, options, open }) => (
+            <details open={open}>
+              <summary>{title}</summary>
+              <ul data-facet={name} class:list={{ short: options.length > SHORT + 2 }}>
+                {options.map(({ value, label, hint, count }) => (
+                  <li>
+                    <label title={hint}>
+                      <input type="checkbox" name={name} value={value} />
+                      <span>{label}</span>
+                      <b data-count>{formatNumber(count)}</b>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              {options.length > SHORT + 2 && <button class="text-button" type="button" data-expand aria-expanded="false">Show all {options.length}</button>}
+            </details>
+          ))}
+          <details>
+            <summary>Stars</summary>
+            <ul>
+              {stars.map((value) => (
+                <li><label><input type="radio" name="minStars" value={value} checked={value === 0} /><span>{value === 0 ? 'Any' : `${formatNumber(value)} or more`}</span></label></li>
+              ))}
+            </ul>
+          </details>
+        </form>
+      </aside>
+
+      <section aria-label="Results">
+        <h2 class="visually-hidden">Results</h2>
+        <div class="summary">
+          <p role="status" data-summary>{formatNumber(tools.length)} tools</p>
+          <label class="sort needs-js">Sort by
+            <select data-sort>{Object.entries(SORTS).map(([value, { label }]) => <option value={value}>{label}</option>)}</select>
+          </label>
+        </div>
+        <ul class="chips" data-chips aria-label="Active filters"></ul>
+        <ol data-results>{first.map((tool) => <ToolRow tool={tool} compare />)}</ol>
+        <div class="empty" data-empty hidden>
+          <h2>Nothing matches all of that</h2>
+          <p>Remove a filter, or use fewer words.</p>
+          <button class="button" type="button" data-clear>Clear everything</button>
+        </div>
+        <button class="button more needs-js" type="button" data-more>Show {PAGE_SIZE} more of {formatNumber(tools.length)}</button>
+      </section>
+    </div>
+
+  <dialog class="sheet" id="filter-sheet" aria-label="Filters">
+    <div data-sheet-body></div>
+    <div class="sheet-foot">
+      <button class="button" type="button" data-clear>Clear</button>
+      <button class="button button-solid" type="button" data-close-filters>Show results</button>
+    </div>
+  </dialog>
+
+  <div class="tray" data-tray hidden role="region" aria-label="Comparison">
+    <p data-tray-text></p>
+    <button class="text-button" type="button" data-tray-clear>Clear</button>
+    <a class="button button-solid" href="/compare" data-tray-link>Compare them</a>
+  </div>
+
+  <template id="row-template"><ToolRow compare /></template>
+  <script>
+    import '../../scripts/browse.ts';
+  </script>
+</Base>
+
+<style>
+  .top { position: sticky; top: calc(var(--bar) + 1px); z-index: 4; padding: 0.9rem var(--gutter); border-bottom: 1px solid var(--rule); background: var(--paper); }
+  .pill { display: flex; align-items: center; min-height: 3.5rem; padding: 0.4rem; border-radius: 99px; background: var(--raised); }
+  .pill:has(input:focus) { outline: 2px solid var(--violet); outline-offset: 2px; }
+  .search { display: flex; flex: 1; min-width: 0; align-items: center; gap: 0.8rem; padding-inline: 1rem; }
+  .search input { flex: 1; min-width: 0; min-height: 2.7rem; border: 0; outline: 0; background: none; font-size: 1.0625rem; }
+  .search input::placeholder { color: var(--muted); opacity: 1; }
+  .filters-open { display: none; }
+  .notice { padding: 1rem var(--gutter); background: var(--raised); }
+
+  .columns { display: grid; grid-template-columns: 18.5rem minmax(0, 1fr); }
+  :global(html:not(.js)) .columns { grid-template-columns: minmax(0, 1fr); }
+  aside { padding: 0.6rem 1.5rem 2rem var(--gutter); border-right: 1px solid var(--rule); }
+  details { padding-block: 0.4rem 0.7rem; border-bottom: 1px solid var(--rule); }
+  details:not([open]) { padding-bottom: 0.4rem; }
+  summary { display: flex; align-items: center; justify-content: space-between; min-height: 2.5rem; font-weight: 600; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ''; width: 0.45rem; height: 0.45rem; margin-right: 0.3rem; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate 120ms; }
+  details[open] > summary::after { rotate: -135deg; }
+  aside label, .sheet label { display: flex; align-items: center; gap: 0.6rem; min-height: 1.95rem; padding-block: 0.2rem; font-size: 0.9375rem; cursor: pointer; }
+  label:hover span { color: var(--violet); }
+  label:has(input:checked) span { font-weight: 600; }
+  label span { flex: 1; line-height: 1.3; }
+  label b { color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
+  li.none:not(:has(input:checked)) label { opacity: 0.5; }
+  form input:is([type='checkbox'], [type='radio']) { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: var(--violet); }
+  .short li:nth-child(n + 9):not(:has(input:checked)) { display: none; }
+
+  /* A shared link with filters: the unfiltered rows stay out of sight until the right ones are ready. */
+  :global(html.filtering) :is([data-results], [data-summary]:not([data-loading]), .more) { visibility: hidden; }
+  .summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem var(--gutter); }
+  .summary p { font-size: 1.375rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.035em; }
+  .sort { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.875rem; white-space: nowrap; }
+  select { min-height: 2.5rem; padding: 0 0.9rem; border: 0; border-radius: 99px; background: var(--raised); color: var(--ink); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .chips:not(:empty) { padding: 0 var(--gutter) 1.1rem; }
+  .chips :global(button) { min-height: 2.25rem; padding: 0.15rem 0.95rem; border: 0; border-radius: 99px; background: var(--ink); color: var(--paper); font-size: 0.875rem; font-weight: 600; }
+  .chips :global(button:hover) { background: color-mix(in oklab, var(--ink) 82%, var(--paper)); }
+  .chips :global(button::after) { content: '×'; margin-left: 0.5rem; }
+  .chips :global(button.reset) { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
+  .chips :global(button.reset::after) { content: none; }
+  .empty { padding: 3.5rem var(--gutter); border-top: 1px solid var(--rule); }
+  .empty p { margin-block: 0.6rem 1.25rem; color: var(--muted); }
+  .more { width: calc(100% - 2 * var(--gutter)); min-height: 3.25rem; margin: 1.25rem var(--gutter) 2.5rem; }
+
+  .sheet { width: 100%; max-width: 30rem; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--paper); color: var(--ink); }
+  .sheet[open] { display: flex; flex-direction: column; }
+  .sheet::backdrop { background: oklch(8% 0.01 300 / 0.6); }
+  .sheet > div:first-child { flex: 1; overflow-y: auto; padding: 0.75rem var(--gutter); overscroll-behavior: contain; }
+  .sheet label { min-height: 2.75rem; }
+  .sheet-foot { display: grid; grid-template-columns: 1fr 2fr; gap: 0.75rem; padding: 0.75rem var(--gutter) max(0.75rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); }
+
+  .tray { position: sticky; bottom: 1rem; z-index: 5; display: flex; align-items: center; gap: 1.1rem; width: fit-content; max-width: calc(100% - 2rem); margin: 1.5rem auto 1rem; padding: 0.55rem 0.55rem 0.55rem 1.2rem; border-radius: 99px; background: var(--band); color: #fff; font-weight: 600; box-shadow: 0 0.75rem 2rem oklch(0% 0 0 / 0.25); }
+  .tray .text-button { color: #fff; }
+  .tray .button { background: #fff; color: oklch(17.5% 0.012 300); }
+  .tray :focus-visible { outline-color: #fff; }
+  .tray a[aria-disabled] { display: none; }
+
+  @media (max-width: 60rem) {
+    .columns { grid-template-columns: minmax(0, 1fr); }
+    aside { display: none; }
+    .filters-open { display: inline-flex; }
+    .filters-open span { min-width: 1.4rem; border-radius: 1rem; background: var(--band); color: #fff; font-size: 0.8125rem; }
+  }
+  @media (max-width: 46rem) {
+    .top { top: 0; }
+    .tray { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+  }
+</style>

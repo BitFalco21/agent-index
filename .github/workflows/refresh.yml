@@ -1,0 +1,67 @@
+name: Refresh catalog
+# Every Monday: reads GitHub again. Every other day: only removes tools that were taken down or are
+# reported as malware. Commits any change, then deploys if Cloudflare is set up.
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+    - cron: "23 5 * * 0,2-6"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: refresh
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run ${{ github.event.schedule == '23 5 * * 0,2-6' && 'recheck' || 'refresh' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: npm run index && npm test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: catalog
+          path: |
+            data/catalog.ndjson
+            data/meta.json
+          if-no-files-found: error
+          retention-days: 7
+  # The only job that can write to the repository. It installs and runs nothing from npm.
+  commit:
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: catalog
+          path: data
+      - id: commit
+        run: |
+          git config user.name '${{ github.repository_owner }}'
+          git config user.email '${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com'
+          git add data/catalog.ndjson data/meta.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Refresh catalog'
+          git push
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  deploy:
+    needs: commit
+    if: needs.commit.outputs.sha != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.commit.outputs.sha }}
+    secrets: inherit

@@ -1,0 +1,61 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Icon from '../../components/Icon.astro';
+import ToolRow from '../../components/ToolRow.astro';
+import Base from '../../layouts/Base.astro';
+import type { Tool } from '../../lib/catalog.ts';
+import { formatNumber, plural } from '../../lib/format.ts';
+import { readCatalog } from '../../lib/read-catalog.ts';
+import { CATEGORIES, type Category, keysOf } from '../../lib/taxonomy.ts';
+
+interface Props {
+  category: Category;
+  tools: Tool[];
+  total: number;
+  number: number;
+  pages: number;
+}
+
+export const getStaticPaths = (() => {
+  const size = 60;
+  return keysOf(CATEGORIES).flatMap((category) => {
+    const all = readCatalog().filter((tool) => tool.category === category).sort((a, b) => b.stars - a.stars);
+    const pages = Math.max(1, Math.ceil(all.length / size));
+    return Array.from({ length: pages }, (_, i) => ({
+      params: { page: i === 0 ? category : `${category}/${i + 1}` },
+      props: { category, tools: all.slice(i * size, (i + 1) * size), total: all.length, number: i + 1, pages },
+    }));
+  });
+}) satisfies GetStaticPaths;
+
+const { category, tools, total, number, pages } = Astro.props as Props;
+const { label, blurb } = CATEGORIES[category];
+const href = (page: number) => `/category/${category}${page > 1 ? `/${page}` : ''}`;
+---
+
+<Base title={number > 1 ? `${label}, page ${number}` : label} description={`${blurb} ${plural(total, 'open-source tool')}, most starred first.`}>
+  <header class="page-head wrap">
+      <Icon category={category} size={88} />
+      <h1>{label}</h1>
+      <p>{blurb}</p>
+      <p class="links">{formatNumber(total)} tools, most starred first. <a href={`/tools?category=${category}`}>Filter this list</a></p>
+  </header>
+    <h2 class="visually-hidden">Tools</h2>
+    <ol>{tools.map((tool) => <ToolRow tool={tool} />)}</ol>
+    {pages > 1 && (
+      <nav aria-label="Pages">
+        {number > 1 ? <a class="button" href={href(number - 1)} rel="prev">Previous</a> : <span />}
+        <p>Page {number} of {pages}</p>
+        {number < pages ? <a class="button" href={href(number + 1)} rel="next">Next</a> : <span />}
+      </nav>
+    )}
+</Base>
+
+<style>
+  .page-head h1 { margin-top: 1.25rem; }
+  .links { font-size: 1rem !important; }
+  .links a { color: var(--ink); font-weight: 600; }
+  nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: 1.5rem var(--gutter) 2.5rem; border-top: 1px solid var(--rule); }
+  nav > :first-child { justify-self: start; }
+  nav > :last-child { justify-self: end; }
+</style>

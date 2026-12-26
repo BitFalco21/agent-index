@@ -1,0 +1,154 @@
+---
+import Copy from '../../../components/Copy.astro';
+import GitHubMark from '../../../components/GitHubMark.astro';
+import Logo from '../../../components/Logo.astro';
+import NewTab from '../../../components/NewTab.astro';
+import ToolRow from '../../../components/ToolRow.astro';
+import Base from '../../../layouts/Base.astro';
+import { activityOf, githubUrl, licenseKind, repoName, repoOwner, type Tool, toolId, toolPath } from '../../../lib/catalog.ts';
+import { formatDate, formatNumber } from '../../../lib/format.ts';
+import { readCatalog, readMeta } from '../../../lib/read-catalog.ts';
+import { similarTo } from '../../../lib/similar.ts';
+import { ACTIVITIES, CATEGORIES, INTERFACES, LICENSE_KINDS, WORKS_WITH } from '../../../lib/taxonomy.ts';
+
+export function getStaticPaths() {
+  return readCatalog().map((tool) => {
+    const [owner, repo] = toolId(tool.repo).split('/');
+    return { params: { owner, repo }, props: { tool } };
+  });
+}
+
+const { tool } = Astro.props as { tool: Tool };
+const { collectedAt } = readMeta();
+const name = repoName(tool.repo);
+const owner = repoOwner(tool.repo);
+const activity = activityOf(tool, collectedAt);
+const similar = similarTo(tool, 5);
+const browse = (facet: string, value: string) => `/tools?${facet}=${encodeURIComponent(value)}`;
+const host = tool.homepage ? new URL(tool.homepage).hostname.replace(/^www\./, '') : null;
+---
+
+<Base
+  title={`${name} by ${owner}`}
+  description={tool.description}
+  markdown={`${toolPath(tool.repo)}.md`}
+  jsonLd={{
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name,
+    description: tool.description,
+    codeRepository: githubUrl(tool.repo),
+    ...(tool.language && { programmingLanguage: tool.language }),
+    license: tool.license,
+    dateCreated: tool.createdAt,
+    dateModified: tool.pushedAt,
+    author: { '@type': 'Organization', name: owner, url: `https://github.com/${owner}` },
+  }}
+>
+  <article>
+    <nav aria-label="Breadcrumb"><a href="/tools">All tools</a> <span aria-hidden="true">/</span> <a href={`/category/${tool.category}`}>{CATEGORIES[tool.category].label}</a></nav>
+    <header>
+      <div class="title">
+        <Logo ownerId={tool.ownerId} size={72} eager />
+        <div>
+          <h1>{name}</h1>
+          <p class="owner">by {owner}</p>
+        </div>
+      </div>
+      <p class="lede">{tool.description}</p>
+      <ul class="glance" aria-label="At a glance">
+        <li><strong>{formatNumber(tool.stars)}</strong> stars</li>
+        <li class="activity" data-activity={activity}>{ACTIVITIES[activity].label}</li>
+        <li>{tool.license}</li>
+        <li>{tool.interfaces.map((key) => INTERFACES[key].label).join(', ')}</li>
+      </ul>
+      <div class="actions">
+        <a class="button button-solid" href={githubUrl(tool.repo)} target="_blank" rel="noopener"><GitHubMark size={20} /> View on GitHub <NewTab /></a>
+        {tool.homepage && <a class="button" href={tool.homepage} target="_blank" rel="noopener nofollow ugc">{host} <NewTab /></a>}
+      </div>
+      {activity === 'archived' && <p class="warning"><strong>Archived.</strong> The owner has made this repository read-only, so expect no fixes.</p>}
+      {activity === 'dormant' && <p class="warning"><strong>Dormant.</strong> No code has been pushed since {formatDate(tool.pushedAt)}.</p>}
+    </header>
+
+    <div class="columns">
+      <section class="setup">
+        <h2>Set it up</h2>
+        <p class="note">Being listed doesn’t mean a project is safe. Look at its code and permissions first. <a href="/about#safety">What to check</a></p>
+        {tool.install.length > 0 && (
+          <div class="commands">{tool.install.map((command) => <Copy code={command} label={`install command: ${command.split(' ')[0]}`} />)}</div>
+        )}
+        <p class="note">{tool.install.length > 0 ? 'Or ask your agent to do it:' : 'Ask your agent to do it:'}</p>
+        <div class="commands"><Copy code={`Read ${githubUrl(tool.repo)}, tell me if it is safe and fits this project, then help me set it up.`} label="prompt for your agent" /></div>
+      </section>
+
+      <aside aria-label="Facts">
+        <dl>
+          <div><dt>Stars</dt><dd>{formatNumber(tool.stars)}</dd></div>
+          <div><dt>Forks</dt><dd>{formatNumber(tool.forks)}</dd></div>
+          <div><dt>Used as</dt><dd>{tool.interfaces.map((key) => <a href={browse('interface', key)}>{INTERFACES[key].label}</a>)}</dd></div>
+          {tool.language && <div><dt>Language</dt><dd><a href={browse('language', tool.language)}>{tool.language}</a></dd></div>}
+          <div><dt>License</dt><dd>{tool.license} <a href={browse('license', licenseKind(tool.license))}>{LICENSE_KINDS[licenseKind(tool.license)].label}</a></dd></div>
+          <div><dt>Last push</dt><dd>{formatDate(tool.pushedAt)} <span>{ACTIVITIES[activity].label}</span></dd></div>
+          {tool.release && <div><dt>Release</dt><dd>{tool.release.tag} {tool.release.at && <span>{formatDate(tool.release.at)}</span>}</dd></div>}
+          <div><dt>Created</dt><dd>{formatDate(tool.createdAt)}</dd></div>
+          {tool.worksWith.length > 0 && <div><dt>Mentions</dt><dd>{tool.worksWith.map((key) => <a href={browse('works', key)}>{WORKS_WITH[key].label}</a>)}</dd></div>}
+          {tool.topics.length > 0 && <div><dt>Topics</dt><dd>{tool.topics.map((topic) => <a href={browse('q', topic.replaceAll('-', ' '))}>{topic}</a>)}</dd></div>}
+        </dl>
+        <p class="note"><a href={`${toolPath(tool.repo)}.md`}>This page as Markdown</a></p>
+      </aside>
+
+      {similar.length > 0 && (
+        <section class="similar">
+          <div class="head">
+            <h2>Similar tools</h2>
+            <a href={`/compare?repos=${[tool, ...similar.slice(0, 3)].map(({ repo }) => toolId(repo)).join(',')}`}>Compare the top {similar.slice(0, 3).length + 1}</a>
+          </div>
+          <ol>{similar.map((other) => <ToolRow tool={other} />)}</ol>
+          <a class="more" href={`/category/${tool.category}`}>All {CATEGORIES[tool.category].label.toLowerCase().replace(/^mcp/, 'MCP')}</a>
+        </section>
+      )}
+    </div>
+  </article>
+</Base>
+
+<style>
+  nav { padding: 1.25rem var(--gutter) 0; color: var(--muted); font-size: 0.9375rem; }
+  nav a { display: inline-block; padding-block: 0.4rem; }
+  header { padding: clamp(1.25rem, 3vw, 2.25rem) var(--gutter) clamp(2rem, 4vw, 3rem); }
+  .title { display: flex; align-items: center; gap: 1.25rem; }
+  h1 { font-size: clamp(2.1rem, 5.5vw, 4rem); font-weight: 740; line-height: 1; letter-spacing: -0.048em; overflow-wrap: anywhere; }
+  .owner { margin-top: 0.35rem; color: var(--muted); }
+  .lede { max-width: 46rem; margin-top: 1.5rem; font-size: clamp(1.125rem, 1.8vw, 1.3125rem); line-height: 1.5; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.6rem; }
+  .actions a { max-width: 100%; overflow-wrap: anywhere; }
+  .warning { max-width: 46rem; margin-top: 1.5rem; padding: 0.9rem 1.25rem; border-radius: 1rem; background: var(--raised); }
+  .glance { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; margin-top: 1.1rem; color: var(--muted); }
+  .glance strong { color: var(--ink); font-weight: 650; }
+  .activity::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.45rem; border: 1.5px solid var(--muted); border-radius: 50%; vertical-align: 0.05em; }
+  .activity[data-activity='active']::before { border-color: var(--live); background: var(--live); }
+  .activity[data-activity='slow']::before { border-color: var(--quiet); background: var(--quiet); }
+  .columns { display: grid; grid-template: 'setup facts' auto 'similar facts' 1fr / minmax(0, 1fr) 23rem; border-top: 1px solid var(--rule); }
+  .setup { grid-area: setup; padding-bottom: 2.25rem; }
+  .similar { grid-area: similar; border-top: 1px solid var(--rule); }
+  section { padding-top: 1.75rem; }
+  h2 { padding-inline: var(--gutter); font-size: 1.5rem; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; padding-right: var(--gutter); }
+  .similar ol { margin-top: 1.1rem; border-bottom: 1px solid var(--rule); }
+  .more { display: inline-block; margin: 0.9rem var(--gutter) 1.6rem; padding-block: 0.3rem; font-weight: 600; }
+  .note { margin-top: 0.9rem; padding-inline: var(--gutter); color: var(--muted); font-size: 0.9375rem; }
+  .commands { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; margin-top: 0.6rem; padding-inline: var(--gutter); }
+  aside { grid-area: facts; border-left: 1px solid var(--rule); background: var(--raised); }
+  dl div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; padding: 0.8rem var(--gutter); border-bottom: 1px solid var(--rule); font-size: 0.9375rem; }
+  dt { color: var(--muted); }
+  dd { display: flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; font-weight: 560; overflow-wrap: anywhere; }
+  dd span { color: var(--muted); font-weight: 400; }
+  dd a:hover { color: var(--violet); }
+  aside .note { margin-block: 1rem; }
+  @media (max-width: 60rem) {
+    .columns { grid-template: 'setup' 'facts' 'similar' / minmax(0, 1fr); }
+    aside { border-left: 0; border-top: 1px solid var(--rule); }
+  }
+  @media (max-width: 40rem) {
+    .title { align-items: flex-start; flex-direction: column; gap: 1rem; }
+  }
+</style>

@@ -1,0 +1,57 @@
+---
+import NewTab from '../components/NewTab.astro';
+import Base from '../layouts/Base.astro';
+import { formatDate, formatNumber } from '../lib/format.ts';
+import { readMeta } from '../lib/read-catalog.ts';
+import { SITE } from '../site.ts';
+
+const { collectedAt, total } = readMeta();
+---
+
+<Base title="About" description="How Agent Index finds, checks and sorts open-source tools for AI agents.">
+  <div class="wrap reading">
+    <header class="page-head">
+      <h1>How listing works</h1>
+      <p>Agent Index is an open-source directory of {formatNumber(total)} repositories that AI agents can use. The data was last read from GitHub on {formatDate(collectedAt)}.</p>
+    </header>
+    <div class="prose">
+      <h2>What gets in</h2>
+      <p>A script searches GitHub for about two hundred agent-related topics and phrases, then keeps repositories that meet all of these:</p>
+      <ul>
+        <li>a recognized open-source license</li>
+        <li>at least 300 stars, unless someone added it by hand</li>
+        <li>an English description that says what it does</li>
+        <li>a real use for agents, shown in its description, topics or README</li>
+      </ul>
+      <p>Reading lists, courses, paper code and tools for dodging payment, bot detection or safety limits are left out. So are projects whose star counts look bought, and brand-new ones from brand-new accounts, until they have been around for a while. Archived and dormant projects stay only if they have 1,000 stars or more, and they are clearly marked.</p>
+
+      <h2>Daily safety check</h2>
+      <p>Every day, a script removes projects that GitHub has taken down or that someone else has replaced under the same name. It also looks up each install package in the public <a href="https://osv.dev" target="_blank" rel="noopener">OSV database <NewTab /></a> and removes the tool if its current version is reported as malware. This catches known problems, not new ones.</p>
+
+      <h2>What the labels mean</h2>
+      <ul>
+        <li><strong>Mentions</strong>: the project names that client, model or framework. It isn’t a tested compatibility claim.</li>
+        <li><strong>Fastest growing</strong>: average stars per day since the repository was created.</li>
+      </ul>
+
+      <h2 id="safety">Before you install anything</h2>
+      <p>We filter as much as we can, but a malicious project can still get through, and a good one can be taken over later. An agent runs code with your access, so take a minute first:</p>
+      <ul>
+        <li>Open the repository and check who is behind it, how old it is and what people report in its issues.</li>
+        <li>See what the install command downloads and runs.</li>
+        <li>Give it only the access it needs. Keep passwords, wallets and production systems out of reach.</li>
+        <li>Try it in a container or on a spare machine if you aren’t sure.</li>
+      </ul>
+      <p>If you find something suspicious, report it to GitHub and <a href={`${SITE.repoUrl}/issues/new/choose`} target="_blank" rel="noopener">tell us <NewTab /></a>.</p>
+
+      <h2>What can be wrong</h2>
+      <p>AI models read the descriptions to sort the projects into categories, and to give well-known ones extra search words. In a blind check, two reviews agreed on 85% of categories. Until they are reviewed, new arrivals are sorted by similarity. Other labels come from rules. Some will be wrong. Stars measure attention, not quality, and can be bought. Nobody has reviewed the code of the projects listed here.</p>
+
+      <h2 id="add">Add or correct a tool</h2>
+      <p>Open an <a href={`${SITE.repoUrl}/issues/new/choose`} target="_blank" rel="noopener">issue <NewTab /></a>, or send a pull request that edits <a href={`${SITE.repoUrl}/blob/main/data/include.json`} target="_blank" rel="noopener"><code>data/include.json</code> <NewTab /></a>. Corrections made there override the automatic labels.</p>
+
+      <h2>Privacy</h2>
+      <p>There are no accounts, cookies, analytics or ads. Project logos load from GitHub’s image server, so GitHub can see your IP address when they appear. Your theme and comparison list are stored only in your browser.</p>
+    </div>
+  </div>
+</Base>

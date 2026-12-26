@@ -1,0 +1,49 @@
+{
+  "name": "agent-index",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A searchable directory of open-source tools for AI agents.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "npm run index && astro dev",
+    "index": "node scripts/build-index.ts",
+    "build": "npm run index && astro build",
+    "preview": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "collect": "node scripts/collect.ts",
+    "classify": "node scripts/classify.ts",
+    "refresh": "npm run collect && npm run classify && npm run recheck",
+    "recheck": "node scripts/recheck.ts",
+    "check": "astro check && tsc -p tsconfig.worker.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/libre-franklin": "^6.0.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "astro": "^7.5.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^2.6.12",
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "domutils": "^4.1.2",
+    "css-what": "^8.1.0"
+  }
+}

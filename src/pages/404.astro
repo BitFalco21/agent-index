@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Page not found" description="This page doesn’t exist." noindex>
+  <div class="wrap reading">
+    <header class="page-head">
+      <h1>No such entry</h1>
+      <p>This page doesn’t exist. If you followed a link to a tool, it may have been renamed or removed from the index.</p>
+    </header>
+    <a class="button button-solid" href="/tools">Browse all tools</a>
+  </div>
+  <script>
+    import '../scripts/lowercase.ts';
+  </script>
+</Base>

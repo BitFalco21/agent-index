@@ -1,0 +1,8 @@
+---
+import { iconOf } from '../lib/icons.ts';
+import type { Category } from '../lib/taxonomy.ts';
+
+const { category, size = 72 } = Astro.props as { category: Category; size?: number };
+---
+
+<svg class="icon" width={size} height={size} viewBox="-28 -32 58 58" aria-hidden="true" set:html={iconOf(category)} />

@@ -1,0 +1,12 @@
+---
+import { logoUrl } from '../lib/catalog.ts';
+
+interface Props {
+  ownerId?: number | null;
+  size?: number;
+  eager?: boolean;
+}
+const { ownerId, size = 44, eager = false } = Astro.props;
+---
+
+<img class="logo" src={ownerId ? logoUrl(ownerId, size * 2) : undefined} alt="" width={size} height={size} loading={eager ? 'eager' : 'lazy'} decoding="async" referrerpolicy="no-referrer" data-slot="logo" />

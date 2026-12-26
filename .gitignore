@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.cache/
+src/generated/
+public/data/
+test-results/
+playwright-report/
+blob-report/
+screenshots/
+*.log
+*.local.md
+.env
+.env.*
+!.env.example
+.dev.vars

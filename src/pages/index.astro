@@ -1,0 +1,223 @@
+---
+import Copy from '../components/Copy.astro';
+import Icon from '../components/Icon.astro';
+import Logo from '../components/Logo.astro';
+import Base from '../layouts/Base.astro';
+import { repoName, repoOwner, starsPerDay, type Tool, toolPath } from '../lib/catalog.ts';
+import { formatCompact, formatDate, formatNumber } from '../lib/format.ts';
+import { readCatalog, readMeta } from '../lib/read-catalog.ts';
+import { CATEGORIES, keysOf } from '../lib/taxonomy.ts';
+
+const tools = readCatalog();
+const { collectedAt } = readMeta();
+const live = tools.filter((tool) => !tool.archived);
+const top = (score: (tool: Tool) => number | string, from = live) =>
+  [...from].sort((a, b) => (score(a) < score(b) ? 1 : -1)).slice(0, 8);
+const since = new Date(Date.parse(collectedAt) - 90 * 86_400_000).toISOString().slice(0, 10);
+
+const lists = [
+  { title: 'Most starred', href: '/tools?sort=stars', tools: top((tool) => tool.stars), note: (tool: Tool) => `${formatCompact(tool.stars)}` },
+  { title: 'Fastest growing', href: '/tools?sort=rising', tools: top((tool) => starsPerDay(tool, collectedAt)), note: (tool: Tool) => `${formatCompact(Math.round(starsPerDay(tool, collectedAt)))} a day` },
+  { title: 'New this quarter', href: '/tools?sort=newest', tools: top((tool) => tool.createdAt, live.filter((tool) => tool.createdAt >= since)), note: (tool: Tool) => formatDate(tool.createdAt) },
+];
+const contents = keysOf(CATEGORIES)
+  .map((key) => {
+    const own = tools.filter((tool) => tool.category === key);
+    return {
+      key,
+      label: CATEGORIES[key].label,
+      count: own.length,
+      large: own.filter((tool) => tool.stars >= 10_000).length,
+      medium: own.filter((tool) => tool.stars >= 2000).length,
+      top: top((tool) => tool.stars, own.filter((tool) => !tool.archived)).slice(0, 3).map(({ repo, ownerId }) => ({ repo, ownerId })),
+    };
+  })
+  .filter(({ count }) => count > 0)
+  .sort((a, b) => b.count - a.count);
+const examples = [
+  { key: 'coding-agents', name: 'coding agents' },
+  { key: 'browsers', name: 'browsers' },
+  { key: 'security', name: 'security' },
+] as const;
+const [shown] = contents;
+const ideas = [
+  { text: 'browser automation', category: 'browsers' },
+  { text: 'long-term memory', category: 'memory' },
+  { text: 'postgres', category: 'data' },
+  { text: 'code sandbox', category: 'sandboxes' },
+  { text: 'web scraping', category: 'web' },
+] as const;
+const description = `Search and compare ${formatNumber(tools.length)} open-source tools for AI agents: MCP servers, frameworks, skills, browsers, memory and more.`;
+---
+
+<Base description={description} jsonLd={{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Agent Index', description }}>
+  <section class="hero">
+    <div>
+      <h1>Find the right tool for your agent</h1>
+      <p class="lede">
+        <strong>{formatNumber(tools.length)} open-source tools</strong> in {contents.length} categories, from{' '}
+        {examples.map(({ key, name }, i) => (
+          <>{['', ' and ', ' to '][i]}<a href={`/category/${key}`} data-category={key}><Icon category={key} size={30} /> {name}</a></>
+        ))}.
+      </p>
+      <p class="date">Read from GitHub on {formatDate(collectedAt)}</p>
+      <form action="/tools" method="get" role="search">
+        <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6" /><path d="m10.6 10.6 3.6 3.6" /></svg>
+        <label class="visually-hidden" for="home-q">Search tools</label>
+        <input id="home-q" name="q" type="search" maxlength="200" autocomplete="off" placeholder="What should it do?" data-page-search />
+        <button class="button button-solid" type="submit">Search</button>
+      </form>
+      <ul class="ideas" aria-label="Example searches">
+        {ideas.map(({ text, category }) => <li><a href={`/tools?q=${encodeURIComponent(text)}`}><Icon category={category} size={24} />{text}</a></li>)}
+      </ul>
+    </div>
+    <div class="map needs-js">
+      <div class="disc" aria-hidden="true">
+        <canvas data-dots={JSON.stringify(contents)}></canvas>
+        <span data-dots-label hidden></span>
+      </div>
+      <p>Each dot is a tool. Bigger means more stars. Point at a slice to explore.</p>
+      {shown && (
+        <div class="card" role="group" aria-label="Most starred tools in one category" data-dots-card>
+          <Icon category={shown.key} size={64} />
+          <div>
+            <a class="name" href={`/category/${shown.key}`} data-card-title>{shown.label}</a>
+            <small><span data-card-count>{formatNumber(shown.count)}</span> tools</small>
+          </div>
+          <ul aria-label="Most starred">
+            {shown.top.map((tool) => <li><a href={toolPath(tool.repo)}><Logo ownerId={tool.ownerId} size={24} /><span>{repoName(tool.repo)}</span></a></li>)}
+          </ul>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <section class="categories" aria-labelledby="contents">
+    <h2 id="contents">By category</h2>
+    <ul>
+      {contents.map(({ key, label, count }) => (
+        <li>
+          <a href={`/category/${key}`} data-category={key}>
+            <Icon category={key} />
+            <b>{formatNumber(count)}<span class="visually-hidden"> tools in</span></b>
+            <strong>{label}</strong>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <div class="lists">
+    {lists.map((list) => (
+      <section>
+        <h2>{list.title}</h2>
+        <ol>
+          {list.tools.map((tool) => (
+            <li>
+              <Logo ownerId={tool.ownerId} size={36} />
+              <a href={toolPath(tool.repo)}><strong>{repoName(tool.repo)}</strong> <span>{repoOwner(tool.repo)}</span></a>
+              <small>{list.note(tool)}</small>
+            </li>
+          ))}
+        </ol>
+        <a class="more" href={list.href}>See the full list</a>
+      </section>
+    ))}
+  </div>
+
+  <section class="agents">
+    <div>
+      <h2>Let your agent search it</h2>
+      <p>Agents get the same index and the same filters as you, through an MCP server, a JSON API and plain Markdown pages. It’s free and needs no key.</p>
+      <a class="button button-solid" href="/agents">Set it up</a>
+    </div>
+    <Copy label="command for Claude Code" code="claude mcp add --transport http agent-index {origin}/mcp" />
+  </section>
+  <script>
+    import '../scripts/dots.ts';
+  </script>
+</Base>
+
+<style>
+  .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 2rem clamp(2rem, 5vw, 4.5rem); padding: clamp(2.25rem, 3.5vw, 3rem) var(--gutter); }
+  h1 { max-width: 11ch; font-size: clamp(3.1rem, 7.2vw, 6rem); font-weight: 740; line-height: 0.95; letter-spacing: -0.052em; }
+  .lede { max-width: 38rem; margin-top: 1.4rem; font-size: 1.1875rem; line-height: 1.6; }
+  .lede strong, .lede a { font-weight: 650; }
+  .lede a { text-decoration: none; white-space: nowrap; }
+  .lede a:hover { text-decoration: underline; }
+  .lede :global(.icon) { display: inline-block; margin: 0 0.05rem 0 0.1rem; vertical-align: -0.5rem; }
+  .date { margin-top: 0.6rem; color: var(--muted); font-size: 0.9375rem; }
+  .hero form { position: relative; display: flex; align-items: center; gap: 0.8rem; max-width: 42rem; margin-top: 1.6rem; padding: 0.4rem 0.4rem 0.4rem 1.4rem; border-radius: 99px; background: var(--raised); }
+  .hero form:focus-within { outline: 2px solid var(--violet); outline-offset: 2px; }
+  .hero input { flex: 1; min-width: 0; min-height: 2.9rem; border: 0; outline: 0; background: none; font-size: 1.0625rem; }
+  .hero input::placeholder { color: var(--muted); opacity: 1; }
+  .hero .button { min-height: 2.9rem; }
+  .ideas { display: flex; flex-wrap: wrap; gap: 0.5rem; max-width: 42rem; margin-top: 1rem; font-size: 0.9375rem; font-weight: 560; }
+  .ideas a { display: flex; align-items: center; gap: 0.45rem; min-height: 2.5rem; padding: 0.25rem 1rem 0.25rem 0.7rem; border: 1px solid var(--rule); border-radius: 99px; text-decoration: none; transition: background-color 120ms, border-color 120ms; }
+  .ideas a:hover { border-color: var(--violet); background: var(--raised); }
+  .ideas :global(.icon) { margin: 0; }
+  .map { max-width: 34rem; }
+  .disc { position: relative; max-width: 28.5rem; margin-inline: auto; }
+  .disc canvas { display: block; width: 100%; aspect-ratio: 1; color: light-dark(oklch(66% 0.012 300), oklch(48% 0.015 300)); accent-color: light-dark(oklch(53% 0.26 293), oklch(68% 0.21 295)); }
+  .disc span { position: absolute; translate: -50% 0; padding: 0.35rem 0.75rem; border-radius: 99px; background: var(--band); color: #fff; font-size: 0.875rem; font-weight: 600; line-height: 1.3; white-space: nowrap; pointer-events: none; }
+  .map > p { margin-block: 0.6rem 0.8rem; color: var(--muted); font-size: 0.875rem; text-align: center; text-wrap: balance; }
+  .card { display: grid; grid-template-columns: auto minmax(0, 1fr) 14.75rem; align-items: center; gap: 0.75rem; height: 7.75rem; padding: 0.7rem 1.1rem; border-radius: 1.25rem; background: var(--raised); }
+  .card :global(.icon) { width: 3.25rem; height: 3.25rem; margin: 0; }
+  .card .name { display: block; font-size: 1.0625rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; text-decoration: none; }
+  .card a:hover { text-decoration: underline; }
+  .card small { color: var(--muted); font-size: 0.875rem; }
+  .card ul { padding-left: 1rem; border-left: 1px solid var(--rule); }
+  .card ul a { min-width: 0; }
+  .card li a { display: flex; align-items: center; gap: 0.5rem; min-height: 2.05rem; font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
+  .card li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .categories { border-block: 1px solid var(--rule); background: var(--raised); }
+  h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); }
+  .categories h2 { padding: 1.5rem var(--gutter) 1.1rem; }
+  .categories ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden; }
+  .categories li { box-shadow: 1px 0 var(--rule), 0 -1px var(--rule); }
+  .categories a { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; height: 100%; padding: 1.1rem 1.1rem 1.4rem var(--gutter); text-decoration: none; transition: background-color 120ms; }
+  .categories a:hover { background: var(--wash); }
+  .categories a:focus-visible { outline-offset: -3px; }
+  .categories :global(.icon) { margin-left: -0.4rem; transition: translate 160ms ease-out; }
+  .categories a:hover :global(.icon) { translate: 0 -4px; }
+  .categories b { color: var(--muted); font-size: 0.875rem; font-weight: 560; }
+  .categories strong { grid-column: 1 / -1; font-weight: 600; line-height: 1.25; }
+
+  .lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lists section { padding-top: clamp(2rem, 4vw, 3rem); }
+  .lists section + section { border-left: 1px solid var(--rule); }
+  .lists h2 { padding: 0 var(--gutter) 1.1rem; }
+  .lists li { position: relative; display: flex; align-items: center; gap: 0.8rem; min-height: 4rem; padding: 0.6rem var(--gutter); border-top: 1px solid var(--rule); }
+  .lists li:hover { background: var(--raised); }
+  .lists li a { flex: 1; min-width: 0; line-height: 1.3; text-decoration: none; }
+  .lists li a::after { content: ''; position: absolute; inset: 0; }
+  .lists li a > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lists strong { font-weight: 600; }
+  .lists span, .lists small { color: var(--muted); font-size: 0.875rem; }
+  .lists small { flex: none; font-weight: 560; }
+  .more { display: block; padding: 1.1rem var(--gutter) 1.6rem; border-top: 1px solid var(--rule); font-weight: 600; text-decoration-color: var(--violet); text-decoration-thickness: 2px; text-underline-offset: 0.35em; }
+
+  .agents { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 2rem clamp(2rem, 6vw, 5rem); padding: clamp(2.25rem, 5vw, 4rem) var(--gutter); background: var(--band); color: #fff; }
+  .agents h2 { font-size: clamp(2rem, 4vw, 3rem); }
+  .agents p { margin-block: 1rem 1.5rem; }
+  .agents > div > .button { background: #fff; color: oklch(17.5% 0.012 300); }
+  .agents > div > .button:hover { background: oklch(93% 0.03 300); }
+  .agents :global(:focus-visible) { outline-color: #fff; }
+
+  @media (max-width: 70rem) { .categories ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 60rem) {
+    .hero, .lists, .agents { grid-template-columns: minmax(0, 1fr); }
+    .map { display: none; }
+    .lists section + section { border-left: 0; border-top: 1px solid var(--rule); }
+  }
+  @media (max-width: 46rem) {
+    .categories ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero form { padding-left: 1.1rem; }
+  }
+
+  @media (width < 75rem) {
+    .card { grid-template-columns: minmax(0, 1fr) 14.75rem; }
+    .card :global(.icon) { display: none; }
+  }
+</style>
