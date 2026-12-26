@@ -77,6 +77,7 @@ const VOCABULARY = {
 
 interface Entry<T extends SearchableTool> {
   tool: T;
+  index: number;
   activity: Activity;
   license: LicenseKind;
   rising: number;
@@ -178,10 +179,12 @@ export class SearchIndex<T extends SearchableTool> {
   #text: TextIndex | undefined;
   /** The last query's matches, because a page asks for results and counts one after the other. */
   #last: { query: string; hits: Hit<T>[] } | undefined;
+  readonly #positions = new Map<Order, Uint32Array>();
 
   constructor(tools: readonly T[], collectedAt: string) {
-    this.#entries = tools.map((tool) => ({
+    this.#entries = tools.map((tool, index) => ({
       tool,
+      index,
       activity: activityOf(tool, collectedAt),
       license: licenseKind(tool.license),
       rising: starsPerDay(tool, collectedAt),
@@ -198,7 +201,9 @@ export class SearchIndex<T extends SearchableTool> {
     const pool = this.#score(filters.q, words).filter((hit) => blockedBy(hit.entry, filters) === null);
     const needed = wordsNeeded(words.length, pool);
     const hits = pool.filter((hit) => hit.matched >= needed);
-    hits.sort(comparator(filters.sort, words.length > 0));
+    const position = this.#positionsBy(filters.sort === 'relevance' ? 'stars' : filters.sort);
+    const byPosition = (a: Hit<T>, b: Hit<T>) => (position[a.entry.index] as number) - (position[b.entry.index] as number);
+    hits.sort(filters.sort === 'relevance' && words.length > 0 ? (a, b) => b.score - a.score || byPosition(a, b) : byPosition);
     return {
       total: hits.length,
       items: hits.slice(offset, offset + limit).map((hit) => hit.entry.tool),
@@ -232,6 +237,17 @@ export class SearchIndex<T extends SearchableTool> {
       }
     }
     return counts;
+  }
+
+  /** Where each entry stands when the whole index is sorted. Kept, because comparing dates and names is slow. */
+  #positionsBy(order: Order): Uint32Array {
+    let positions = this.#positions.get(order);
+    if (!positions) {
+      positions = new Uint32Array(this.#entries.length);
+      for (const [position, entry] of this.#entries.toSorted(ORDERS[order]).entries()) positions[entry.index] = position;
+      this.#positions.set(order, positions);
+    }
+    return positions;
   }
 
   #score(query: string, words: string[]): Hit<T>[] {
@@ -387,23 +403,18 @@ function scoreAll<T extends SearchableTool>(entries: Entry<T>[], text: TextIndex
   return hits;
 }
 
-function comparator<T extends SearchableTool>(sort: Sort, hasQuery: boolean): (a: Hit<T>, b: Hit<T>) => number {
-  const byStars = (a: Hit<T>, b: Hit<T>) => b.entry.tool.stars - a.entry.tool.stars;
-  switch (sort) {
-    case 'relevance':
-      return hasQuery ? (a, b) => b.score - a.score || byStars(a, b) : byStars;
-    case 'stars':
-      return byStars;
-    case 'rising':
-      return (a, b) => b.entry.rising - a.entry.rising;
-    case 'updated':
-      return (a, b) => b.entry.tool.pushedAt.localeCompare(a.entry.tool.pushedAt) || byStars(a, b);
-    case 'newest':
-      return (a, b) => b.entry.tool.createdAt.localeCompare(a.entry.tool.createdAt) || byStars(a, b);
-    case 'name':
-      return (a, b) => repoName(a.entry.tool.repo).localeCompare(repoName(b.entry.tool.repo), 'en') || byStars(a, b);
-  }
-}
+type Order = Exclude<Sort, 'relevance'>;
+type Compare = (a: Entry<SearchableTool>, b: Entry<SearchableTool>) => number;
+
+const byStars: Compare = (a, b) => b.tool.stars - a.tool.stars;
+
+const ORDERS: Record<Order, Compare> = {
+  stars: byStars,
+  rising: (a, b) => b.rising - a.rising,
+  updated: (a, b) => b.tool.pushedAt.localeCompare(a.tool.pushedAt) || byStars(a, b),
+  newest: (a, b) => b.tool.createdAt.localeCompare(a.tool.createdAt) || byStars(a, b),
+  name: (a, b) => repoName(a.tool.repo).localeCompare(repoName(b.tool.repo), 'en') || byStars(a, b),
+};
 
 /** Reads filters from a query string. Unknown values are dropped and reported, never trusted. */
 export function parseFilters(params: URLSearchParams): { filters: Filters; ignored: string[] } {

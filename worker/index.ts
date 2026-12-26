@@ -38,7 +38,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (request.method === 'GET' && request.headers.get('accept')?.includes('text/html')) {
       return Response.redirect(`${url.origin}/agents`, 302);
     }
-    return withHeaders(await handleMcp(request, url.origin));
+    return withHeaders(await handleMcp(request));
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return withHeaders(error(405, 'The API is read-only.', undefined, { allow: 'GET, HEAD, OPTIONS' }));

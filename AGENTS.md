@@ -28,6 +28,7 @@ npm run build && npm run lint && npm run check && npm test && npm run test:e2e
 - In the browser, search runs in `src/scripts/search-worker.ts`. Keep heavy work off the main thread.
 - MCP inputs are strict objects. A misspelled filter must fail, not return the whole catalog.
 - Cloudflare's free plan allows about 10 ms of processing per request and 20,000 files per deployment. Each tool uses two files.
+- The Worker does its slow work while it starts, which isn't billed. Cloudflare forbids responses, timers and random values there, so try such changes with `npm run preview`.
 - Correct a tool's category in `data/reviewed.tsv` and its other labels in `data/include.json`, not in `data/catalog.ndjson`, which is generated.
 - Entries in `data/include.json`, `data/exclude.json` and `data/reviewed.tsv` are matched by GitHub's permanent `id`, because names can be changed or taken over.
 - Limit every repeat in a pattern that reads text from strangers. Unlimited ones can hang the refresh or the Worker.

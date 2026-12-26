@@ -1,12 +1,15 @@
 import data from '../src/generated/catalog.json';
 import { type CatalogMeta, type Tool, toolId } from '../src/lib/catalog.ts';
-import { SearchIndex } from '../src/lib/search.ts';
+import { EMPTY_FILTERS, SearchIndex } from '../src/lib/search.ts';
+import { keysOf, SORTS } from '../src/lib/taxonomy.ts';
 
 const { meta, tools } = data as unknown as { meta: CatalogMeta; tools: Tool[] };
 
 export const collectedAt = meta.collectedAt;
-// Starting up isn't billed as request time, so the slow part happens here.
+// Starting up isn't billed as request time, so the slow parts happen here: building the index, and the
+// first search in each order.
 export const index = new SearchIndex(tools, collectedAt).warmUp();
+for (const sort of keysOf(SORTS)) index.search({ ...EMPTY_FILTERS, q: 'web scraping', sort });
 
 const byId = new Map(tools.map((tool) => [toolId(tool.repo), tool]));
 

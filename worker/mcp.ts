@@ -1,4 +1,4 @@
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { createMcpHandler, InMemoryTransport, McpServer, preloadSchemas } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { DATA_NOTICE, filterGuide, toDetails, toSummary } from '../src/lib/present.ts';
 import { EMPTY_FILTERS, MAX_QUERY_LENGTH } from '../src/lib/search.ts';
@@ -158,23 +158,34 @@ async function isBatch(request: Request): Promise<boolean> {
   }
 }
 
-const handlers = new Map<string, ReturnType<typeof createMcpHandler>>();
+const handler = createMcpHandler(({ requestInfo }) => createServer(new URL((requestInfo as Request).url).origin), {
+  responseMode: 'json',
+  maxRequestBodySize: MAX_BODY,
+  maxSubscriptions: 1,
+  onerror: (problem) => console.warn('mcp', problem.message),
+});
 
-export async function handleMcp(request: Request, origin: string): Promise<Response> {
+export async function handleMcp(request: Request): Promise<Response> {
   if (await isBatch(request)) {
     const message = 'Send one message per request. Lists of messages are not supported.';
     return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message } }, 400);
   }
-  let handler = handlers.get(origin);
-  if (!handler) {
-    handler = createMcpHandler(() => createServer(origin), {
-      responseMode: 'json',
-      maxRequestBodySize: MAX_BODY,
-      maxSubscriptions: 1,
-      onerror: (problem) => console.warn('mcp', problem.message),
-    });
-    if (handlers.size > 8) handlers.clear();
-    handlers.set(origin, handler);
-  }
   return handler.fetch(request);
 }
+
+/** The first request of each kind is slow, so the server answers itself once while it starts, which isn't billed. */
+async function rehearse(): Promise<void> {
+  preloadSchemas();
+  const [client, transport] = InMemoryTransport.createLinkedPair();
+  await createServer('https://example.com').connect(transport);
+  for (const [method, params] of [
+    ['tools/list', {}],
+    ['tools/call', { name: 'search_tools', arguments: { query: 'web scraping' } }],
+  ] as const) {
+    await new Promise<unknown>((answered) => {
+      client.onmessage = answered;
+      void client.send({ jsonrpc: '2.0', id: 1, method, params });
+    });
+  }
+}
+await rehearse();
