@@ -45,3 +45,14 @@ test('skips one repository that GitHub refuses to show, but not a failed request
   await vi.runAllTimersAsync();
   await failed;
 });
+
+test('asks again when GitHub cuts an answer short', async () => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.stubEnv('GITHUB_TOKEN', 'test');
+  const answers = ['{"data":{"nodes":[{"na', '{"data":{"ok":true}}'];
+  vi.stubGlobal('fetch', async () => new Response(answers.shift()));
+  const answer = graphql('query { ok }');
+  await vi.runAllTimersAsync();
+  await expect(answer).resolves.toEqual({ ok: true });
+});

@@ -89,7 +89,14 @@ async function request<T>(query: string, variables: Record<string, unknown>): Pr
       if (retryAfter > 0) await sleep(Math.min(retryAfter, 90) * 1000);
       continue;
     }
-    const body = (await response.json()) as { data?: T; errors?: GraphqlError[] };
+    let body: { data?: T; errors?: GraphqlError[] };
+    try {
+      body = (await response.json()) as typeof body;
+    } catch (error) {
+      // GitHub sometimes cuts a long answer short. The error quotes that answer, so only its name is kept.
+      lastError = `unreadable answer (${(error as Error).name})`;
+      continue;
+    }
     // Deleted or renamed repositories come back as NOT_FOUND next to usable data.
     const fatal = body.errors?.filter((error) => error.type !== 'NOT_FOUND') ?? [];
     if (body.data && fatal.length === 0) return body.data;
