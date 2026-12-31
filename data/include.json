@@ -151,5 +151,12 @@
     "description": "Orca plugin that shows what your bots are doing, what is waiting on you and how work moves between them",
     "category": "coding-agents",
     "interfaces": ["skill", "app"]
+  },
+  {
+    "repo": "na77tech-creator/aikstockdata",
+    "id": 1317956265,
+    "description": "Korean stock prices, company filings and earnings for AI agents, with no API key. Data is for non-commercial use only",
+    "category": "finance",
+    "interfaces": ["mcp", "api"]
   }
 ]
