@@ -158,5 +158,12 @@
     "description": "Korean stock prices, company filings and earnings for AI agents, with no API key. Data is for non-commercial use only",
     "category": "finance",
     "interfaces": ["mcp", "api"]
+  },
+  {
+    "repo": "AL-Global-Org/martllm-claude-plugin",
+    "id": 1477354453,
+    "description": "Claude Code plugin that makes pictures, videos, voice-overs and music from a session through one MartLLM account, plus a keyless MCP server for model prices",
+    "category": "media",
+    "interfaces": ["skill", "mcp"]
   }
 ]
