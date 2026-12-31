@@ -155,6 +155,7 @@
   {
     "repo": "na77tech-creator/aikstockdata",
     "id": 1317956265,
+    "description": "Korean stock prices, company filings and earnings for AI agents, with no API key. Data is for non-commercial use only",
     "category": "finance",
     "interfaces": ["mcp", "api"]
   }
