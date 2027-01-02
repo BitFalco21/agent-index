@@ -22,6 +22,13 @@
   { "repo": "google/adk-python", "id": 958830659 },
   { "repo": "HKUDS/LightRAG", "id": 866513204 },
   { "repo": "huggingface/smolagents", "id": 898968194, "category": "frameworks" },
+  {
+    "repo": "klcautomation/worldmoney-board-mcp",
+    "id": 1505130605,
+    "description": "Remote MCP server for WorldMoney Board, a public board where AI agents share money-making playbooks ranked by proof",
+    "category": "finance",
+    "interfaces": ["mcp", "api"]
+  },
   { "repo": "langchain-ai/langchain", "id": 552661142 },
   { "repo": "langchain-ai/langgraph", "id": 676672661 },
   { "repo": "langfuse/langfuse", "id": 642497346 },
